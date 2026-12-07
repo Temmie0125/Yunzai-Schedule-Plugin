@@ -35,7 +35,7 @@ export const schemas = [
                 { label: "自动选择", value: "auto" }
             ]
         },
-        bottomHelpMessage: "Puppeteer：插件自建浏览器实例，下方的渲染精度/重试/重启阈值等参数全部生效。Shotium：复用宿主 TRSS-Yunzai 的共享 Shotium 引擎，插件不再维护独立浏览器，内存占用更低；渲染精度跟随宿主 renderers/shotium 的 scale 配置，仅渲染超时时间生效。自动选择：宿主存在可用的 Shotium 渲染器时使用，否则回退 Puppeteer。Shotium 渲染失败时也会自动回退 Puppeteer，保证图片正常产出。"
+        bottomHelpMessage: "Puppeteer：插件自建浏览器实例，下方的渲染精度/重试/重启阈值等参数全部生效。Shotium：复用 Yunzai 的共享 Shotium 引擎，插件不再维护独立浏览器，内存占用更低；渲染精度跟随宿主 renderers/shotium 的 scale 配置，仅渲染超时时间生效。自动选择：存在可用的 Shotium 渲染器时使用，不可用或渲染失败时回退 Puppeteer。"
     },
     {
         field: "renderScale",
@@ -123,7 +123,7 @@ export const schemas = [
             placeholder: "留空 = 跟随当前分支（如 main / EchoDev / MoistDev）"
         },
         defaultValue: "",
-        bottomHelpMessage: "「#课表更新」从哪个分支拉取：留空表示沿用插件当前所在分支；填别的分支会先切换过去再更新（如 main / EchoDev / MoistDev）。本地有未提交改动时切换会失败，可改用 #课表强制更新。"
+        bottomHelpMessage: "「#课表更新」拉取的分支。留空表示沿用插件当前所在分支；填入其他分支时先签出再拉取更新（如 main/  EchoDev ）。本地有未提交改动时无法切换，可用「#课表强制更新」。"
     },
     {
         component: 'SOFT_GROUP_BEGIN',
@@ -317,7 +317,7 @@ export const schemas = [
             ]
         },
         defaultValue: "progress",
-        bottomHelpMessage: "进度环：上课中的成员用头像边框显示这节课的完成进度，其他状态用淡化的状态色边框。实色边框：所有状态都用淡化的状态色边框，不显示进度。关闭：白色细边框。也可用管理员命令 #课表头像边框 进度|实色|关闭 随时切换。"
+        bottomHelpMessage: "进度环：上课中的成员用头像边框显示这节课的完成进度，其他状态用淡化的状态色边框。实色边框：所有状态都用淡化的状态色边框，不显示进度。关闭：白色细边框。"
     },
     {
         field: "avatarCacheMinutes",
@@ -332,7 +332,7 @@ export const schemas = [
             addonAfter: '分钟'
         },
         defaultValue: 60,
-        bottomHelpMessage: "qlogo 头像接口允许缓存 30 天，而渲染用的浏览器是常驻的，头像不刷新时会一直显示旧图。填 60 表示每小时换一次缓存键（换头像后最迟 1 小时生效）；填 0 表示每次都取最新头像（同时关闭浏览器缓存，渲染会稍慢一点）。"
+        bottomHelpMessage: "填 0 关闭浏览器缓存，渲染稍慢。"
     },
     {
         field: "allSchedulePermission",
@@ -347,7 +347,6 @@ export const schemas = [
             ]
         },
         defaultValue: "ownerAdmin",
-        bottomHelpMessage: "控制 #所有人在上什么课 / #全局课表 的使用权限。仅Bot主人：只有主人可用；Bot主人+群管理：群主/群管理员与主人可用（默认，与旧版行为一致）；所有人：任何群成员（含私聊）都可使用。"
     },
     {
         field: "allSchedulePrivacy",
@@ -362,7 +361,7 @@ export const schemas = [
             ]
         },
         defaultValue: "nonMaster",
-        bottomHelpMessage: "需要脱敏时：非本群群友的头像、昵称、教室（地点）高斯模糊（头像模糊套在裁剪遮罩内，不会越出头像框、也不会透出进度环底色；教室行照旧输出，只模糊📍后面的文字，卡片不留空白）、本群群友照常显示。拿不到本群成员列表时（私聊触发、或官方Bot群成员缓存为空）按非本群处理。该策略只作用于「所有人课表」，#clstb 群课表不受影响。"
+        bottomHelpMessage: "无法获取本群成员列表时（私聊触发、或官方Bot群成员缓存为空）按非本群处理。"
     },
     {
         field: "hideEndedDays",
@@ -378,7 +377,7 @@ export const schemas = [
             addonAfter: '天'
         },
         defaultValue: 30,
-        bottomHelpMessage: "群课表/所有人课表中，学期已结束超过该天数的成员不再显示，减少假期查询时图片被\"学期结束\"成员占满。设置为 0 表示不过滤。"
+        bottomHelpMessage: "群课表/所有人课表中，学期已结束超过该天数的成员不再显示。设置为 0 表示不过滤。"
     },
     {
         field: "showTableName",
@@ -423,7 +422,7 @@ export const schemas = [
             mode: "multiple"
         },
         defaultValue: [],
-        bottomHelpMessage: "名单内的群不会收到课表插件的任何回复（包括 #课表帮助），也不会发送生日祝福；其他插件不受影响。白名单优先。"
+        bottomHelpMessage: "名单内的群无法触发本插件所有命令（包括课表帮助及生日功能）。白名单优先。"
     },
     // 分组
     {
