@@ -105,7 +105,14 @@ export class ConfigManager {
             groupBlacklist: [],    // 这些群完全不响应（白名单优先）
             // 「#课表更新」使用的分支：留空 = 跟随插件当前所在分支；
             // 填了别的分支（如 main / EchoDev）会先切过去再更新
-            updateBranch: ""
+            updateBranch: "",
+            // 课表 API（在线获取课表）：默认关闭，需 Bot 主在 Guoba 中开启；
+            // 开启后用户私聊 #申请课表API 获取令牌，外部通过 GET /api/schedule 拉取自己的课表
+            apiEnabled: false,
+            apiHost: "0.0.0.0",     // 监听地址；只允许本机可改为 127.0.0.1
+            apiPort: 3010,          // 监听端口（1~65535）
+            apiPublicUrl: "",       // 展示给用户的对外地址（反向代理/HTTPS 时填写），留空自动生成
+            apiTokenTTL: 30         // 令牌有效期（天），0 表示永不过期
         };
         // 合并默认值（确保所有字段都有值）
         config = { ...defaultConfig, ...config };
@@ -136,6 +143,12 @@ export class ConfigManager {
         // 「所有人课表」权限与隐藏策略兜底（非法值回落默认）
         config.allSchedulePermission = normalizeAllSchedulePermission(config.allSchedulePermission);
         config.allSchedulePrivacy = normalizeAllSchedulePrivacy(config.allSchedulePrivacy);
+        // 课表 API 配置兜底与标准化
+        config.apiEnabled = config.apiEnabled === true;
+        config.apiHost = ConfigManager.normalizeApiHost(config.apiHost);
+        config.apiPort = ConfigManager.normalizeApiPort(config.apiPort);
+        config.apiPublicUrl = ConfigManager.normalizeApiPublicUrl(config.apiPublicUrl);
+        config.apiTokenTTL = ConfigManager.normalizeApiTokenTTL(config.apiTokenTTL);
         // 若 pushHour 为空（比如旧配置解析失败），则使用默认值
         if (!config.pushHour) {
             config.pushHour = defaultConfig.pushHour;
@@ -255,6 +268,51 @@ export class ConfigManager {
         return SCHEDULE_SIDE_PADDING + cols * SCHEDULE_CARD_WIDTH + (cols - 1) * SCHEDULE_GRID_GAP;
     }
     /**
+     * 标准化课表 API 监听地址：空值回落 0.0.0.0
+     * @param {*} value
+     * @returns {string}
+     */
+    static normalizeApiHost(value) {
+        const host = typeof value === 'string' ? value.trim() : ''
+        return host || '0.0.0.0'
+    }
+
+    /**
+     * 标准化课表 API 端口：1~65535，非法值回落默认 3010
+     * @param {*} value
+     * @returns {number}
+     */
+    static normalizeApiPort(value) {
+        const n = Number.parseInt(value, 10)
+        if (!Number.isFinite(n) || n < 1 || n > 65535) return 3010
+        return n
+    }
+
+    /**
+     * 标准化课表 API 对外地址：留空表示自动生成；缺少协议时补 http://，去掉末尾斜杠
+     * @param {*} value
+     * @returns {string}
+     */
+    static normalizeApiPublicUrl(value) {
+        const raw = typeof value === 'string' ? value.trim() : ''
+        if (!raw) return ''
+        const cleaned = raw.replace(/\/+$/, '')
+        if (/^[a-z][a-z0-9+.-]*:\/\//i.test(cleaned)) return cleaned
+        return `http://${cleaned}`
+    }
+
+    /**
+     * 标准化课表 API 令牌有效期（天）：非数字/负数回落 30 天，上限 3650 天，0 表示永不过期
+     * @param {*} value
+     * @returns {number}
+     */
+    static normalizeApiTokenTTL(value) {
+        const n = Number(value)
+        if (!Number.isFinite(n) || n < 0) return 30
+        return Math.min(Math.floor(n), 3650)
+    }
+
+    /**
      * 标准化cron表达式，适配node-schedule
      * @param {string} cron 原始cron字符串
      * @returns {string} 标准化后的cron
@@ -300,7 +358,8 @@ export class ConfigManager {
             allSchedulePermission, allSchedulePrivacy,
             watchFiles, urlImportEnabled, birthdayCustomName,
             groupWhitelist, groupBlacklist,
-            updateBranch
+            updateBranch,
+            apiEnabled, apiHost, apiPort, apiPublicUrl, apiTokenTTL
         } = data;
         const configToSave = {
             pushHour,
@@ -322,7 +381,8 @@ export class ConfigManager {
             allSchedulePermission, allSchedulePrivacy,
             watchFiles, urlImportEnabled, birthdayCustomName,
             groupWhitelist, groupBlacklist,
-            updateBranch
+            updateBranch,
+            apiEnabled, apiHost, apiPort, apiPublicUrl, apiTokenTTL
         };
         // 头像缓存时长落库前标准化：非数字/负数回落到 60，0 合法（每次都刷新）
         if (configToSave.avatarCacheMinutes !== undefined) {
@@ -332,6 +392,22 @@ export class ConfigManager {
         if (configToSave.scheduleColumns !== undefined) {
             const setting = ConfigManager.normalizeColumnsSetting(configToSave.scheduleColumns);
             configToSave.scheduleColumns = setting === 'auto' ? 'auto' : Number(setting);
+        }
+        // 课表 API 配置落库前标准化
+        if (configToSave.apiEnabled !== undefined) {
+            configToSave.apiEnabled = configToSave.apiEnabled === true
+        }
+        if (configToSave.apiHost !== undefined) {
+            configToSave.apiHost = ConfigManager.normalizeApiHost(configToSave.apiHost)
+        }
+        if (configToSave.apiPort !== undefined) {
+            configToSave.apiPort = ConfigManager.normalizeApiPort(configToSave.apiPort)
+        }
+        if (configToSave.apiPublicUrl !== undefined) {
+            configToSave.apiPublicUrl = ConfigManager.normalizeApiPublicUrl(configToSave.apiPublicUrl)
+        }
+        if (configToSave.apiTokenTTL !== undefined) {
+            configToSave.apiTokenTTL = ConfigManager.normalizeApiTokenTTL(configToSave.apiTokenTTL)
         }
         // 过滤掉 undefined 的字段，避免写入 yaml 时出现空值
         Object.keys(configToSave).forEach(key => {

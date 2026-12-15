@@ -424,6 +424,64 @@ export const schemas = [
         defaultValue: [],
         bottomHelpMessage: "名单内的群无法触发本插件所有命令（包括课表帮助及生日功能）。白名单优先。"
     },
+    {
+        component: 'Divider',
+        label: '课表 API'
+    },
+    {
+        field: "apiEnabled",
+        label: "课表 API 服务",
+        component: "Switch",
+        defaultValue: false,
+        bottomHelpMessage: "开启后监听下方端口，用户可在私聊发送 #申请课表API 获取绑定自己账号的令牌，外部程序用 GET /api/schedule 在线拉取课表。默认关闭；服务为明文 HTTP，对外暴露时建议配合反向代理使用 HTTPS 并设置好防火墙。"
+    },
+    {
+        field: "apiHost",
+        label: "监听地址",
+        component: "Input",
+        componentProps: {
+            placeholder: "0.0.0.0（允许外部访问）或 127.0.0.1（仅本机）"
+        },
+        defaultValue: "0.0.0.0",
+        bottomHelpMessage: "API 服务监听的地址。0.0.0.0 允许外部访问，127.0.0.1 仅本机可访问。"
+    },
+    {
+        field: "apiPort",
+        label: "监听端口",
+        component: "InputNumber",
+        componentProps: {
+            min: 1,
+            max: 65535,
+            step: 1,
+            placeholder: "默认 3010"
+        },
+        defaultValue: 3010,
+        bottomHelpMessage: "课表 API 监听端口（1~65535）。修改后会热重载服务。"
+    },
+    {
+        field: "apiPublicUrl",
+        label: "对外访问地址",
+        component: "Input",
+        componentProps: {
+            placeholder: "留空自动生成；如 https://example.com:3010"
+        },
+        defaultValue: "",
+        bottomHelpMessage: "展示给用户的 API 基础地址（走反向代理/HTTPS 时填写）。留空按 http://<监听地址>:端口 自动生成。"
+    },
+    {
+        field: "apiTokenTTL",
+        label: "令牌有效期",
+        component: "InputNumber",
+        componentProps: {
+            min: 0,
+            max: 3650,
+            step: 1,
+            placeholder: "默认 30",
+            addonAfter: "天"
+        },
+        defaultValue: 30,
+        bottomHelpMessage: "用户申请到的 API 令牌多少天后过期；填 0 表示不过期（用户随时可用 #销毁课表API 手动销毁）。"
+    },
     // 分组
     {
         component: "SOFT_GROUP_BEGIN",

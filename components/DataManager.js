@@ -44,7 +44,7 @@ export class DataManager {
         // 真实用户ID以文件内记录的 userId 字段为准；旧数据（纯数字文件名、无 userId 字段）兼容取文件名
         const files = fs.readdirSync(DATA_PATH).filter(f =>
             f.endsWith('.json') &&
-            !['skip-status.json', 'reminder-status.json', 'birthdayData.json', 'class-reminder.json', 'birthdayPendingPushes.json', 'user-profiles.json'].includes(f)
+            !['skip-status.json', 'reminder-status.json', 'birthdayData.json', 'class-reminder.json', 'birthdayPendingPushes.json', 'user-profiles.json', 'api-tokens.json'].includes(f)
         );
         const result = [];
         for (const file of files) {
@@ -485,7 +485,9 @@ export class DataManager {
                         { icon: 1, title: "#导入课表", desc: "导入课表文件/直链/分享口令" },
                         { icon: 2, title: "#清除课表", desc: "清除自己的课程表（昵称与签名会保留）" },
                         { icon: 3, title: "#课表设置昵称", desc: "修改显示昵称" },
-                        { icon: 4, title: "#课表设置签名", desc: "设置个性签名(最多30字)" }
+                        { icon: 4, title: "#课表设置签名", desc: "设置个性签名(最多30字)" },
+                        { icon: 5, title: "#申请课表API", desc: "私聊申请/重置课表 API 令牌，供外部程序在线获取课表（需 Bot 主开启课表 API 服务）" },
+                        { icon: 6, title: "#课表API状态 / #销毁课表API", desc: "查看令牌有效期 / 立即销毁令牌" }
                     ]
                 },
                 {
@@ -529,6 +531,8 @@ export class DataManager {
 【#开启|关闭课表订阅】开关课表订阅通知（需要加bot好友）
 【#开启|关闭上课提醒 [阈值]】开关上课提醒（需要加bot好友），阈值5~60分钟(5的倍数)，默认10分钟
 【#所有人在上什么课|#全局课表】查看所有用户的上课状态（权限见 Bot 主配置）
+【#申请课表API】私聊申请/重置课表 API 令牌（需 Bot 主开启课表 API 服务）
+【#课表API状态 / #销毁课表API】查看令牌有效期 / 立即销毁令牌
 
 🔒 你的课表可能被其他群的用户通过 #全局课表 看到；可见范围与脱敏由 Bot 主配置，如需调整可联系 Bot 主`
     }

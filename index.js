@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { startSkipExpireScheduler } from './components/SkipExpireScheduler.js';
 import { reloadSkipExpireScheduler } from './components/SkipExpireScheduler.js';
 import { startClassReminderScheduler, reloadClassReminderScheduler } from './components/ClassReminderScheduler.js';
+import { startScheduleApiServer } from './components/ScheduleApiServer.js';
 import { startupCheckHolidayUpdate } from './services/holidayUpdater.js';
 import { debugLog } from './components/common.js';
 import { CONFIG_PATH, CONFIG_FILE } from './components/ConfigManager.js';
@@ -47,6 +48,8 @@ const loadPlugins = async () => {
     startClassReminderScheduler();
     // 补检节假日数据更新（每日一次守卫，与课表推送节点共用配额；异步执行不阻塞启动）
     startupCheckHolidayUpdate();
+    // 启动课表 API 服务（配置未开启时直接跳过；配置热更新时会自动重启/关闭）
+    startScheduleApiServer();
     return apps;
 };
 // 定义全局事件总线
@@ -68,6 +71,16 @@ global.scheduleEvents = {
         }
     }
 };
+// 配置变更后同步课表 API 服务状态（开启/关闭/换地址/换端口）
+global.scheduleEvents.on((event) => {
+    if (!event || event.type === 'config-changed') {
+        try {
+            startScheduleApiServer();
+        } catch (err) {
+            logger.error('[课表API] 配置变更后同步服务状态失败:', err);
+        }
+    }
+});
 // 监听配置文件变化
 function startConfigWatcher() {
     const configFile = path.join(CONFIG_PATH, CONFIG_FILE);
@@ -101,7 +114,8 @@ function startConfigWatcher() {
                 try {
                     const oldConfig = YAML.parse(lastConfigContent || '{}');
                     const newConfig = YAML.parse(newContent);
-                    const keysToCompare = ['pushHour', 'birthdayPushHour', 'autoCancelCheckEnabled', 'autoCancelCheckInterval', 'classReminderEnabled', 'classReminderScanInterval'];
+                    const keysToCompare = ['pushHour', 'birthdayPushHour', 'autoCancelCheckEnabled', 'autoCancelCheckInterval', 'classReminderEnabled', 'classReminderScanInterval',
+                        'apiEnabled', 'apiHost', 'apiPort', 'apiPublicUrl', 'apiTokenTTL'];
                     let hasRealChange = false;
                     for (const key of keysToCompare) {
                         if (oldConfig[key] !== newConfig[key]) {
