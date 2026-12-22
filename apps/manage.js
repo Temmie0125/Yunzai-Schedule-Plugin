@@ -15,6 +15,7 @@ import {
 import { importScheduleFromUrl } from '../services/urlImporter.js'
 import { classifyImportInput, WAKEUP_CODE_MIN_LENGTH } from '../services/importInputRouter.js'
 import { parseTimeTableJson } from '../services/timeTableParser.js'
+import { stripCourseNamePrefix, stripCourseNamePrefixes } from '../utils/icsContent.js'
 import {
     parseChineseDateToMD,
     parseSemesterStartDate,
@@ -626,6 +627,55 @@ export class ScheduleManage extends SchedulePlugin {
         await this.reply(`${botName}正在从直链获取课表文件，请稍候~`);
         const result = await importScheduleFromUrl(this.e.user_id, rawUrl, this.e);
         await this.reply(result.message);
+        this.attachPrefixConfirmContext(result);
+        return true;
+    }
+    /**
+     * ICS 导入后若检测到统一课程名前缀（如 [上课]），挂起上下文等待用户确认是否去除。
+     * 询问文案已随导入成功消息一起发出，这里只负责进入等待状态（超时默认保留原样）
+     * @param {{prefixSuggestion?: object}} result 导入结果
+     */
+    attachPrefixConfirmContext(result) {
+        if (!result?.prefixSuggestion) return;
+        this.setContext("confirmStripIcsPrefix", false, 120, "未收到回复，已保留课程名前缀。");
+    }
+    /**
+     * 确认是否去除 ICS 课程名的统一前缀（上下文回调）
+     * 回复「删除」等确认词才改写课表；回复「保留」/其他内容均保持原样，且不吞掉后续正常命令
+     */
+    async confirmStripIcsPrefix() {
+        const e = this.e;
+        this.finish("confirmStripIcsPrefix");
+        const msg = typeof e.msg === 'string' ? e.msg.trim() : '';
+        const deletePattern = /^(?:删除|删去|删掉|去掉|去除|去前缀|删除前缀|去掉前缀|确认|是|是的|好|好的|可以|要|ok|yes|y|1)(?:吧|呀|啊|前缀)?[!！~。.]*$/i;
+        const keepPattern = /^(?:保留|不删|不用|不改|取消|否|不要|no|n|0)(?:吧|呀|啊)?[!！~。.]*$/i;
+        if (!deletePattern.test(msg)) {
+            if (keepPattern.test(msg)) {
+                await this.reply("👌 已保留课程名前缀。");
+                return true;
+            }
+            // 非确认词（如用户直接发送了新命令）：结束等待并交回规则继续处理，前缀保持原样
+            return "continue";
+        }
+        const userId = e.user_id;
+        const schedule = DataManager.loadSchedule(userId);
+        if (!schedule || !Array.isArray(schedule.courses) || schedule.courses.length === 0) {
+            await this.reply("未找到可处理的课表，前缀未做修改。");
+            return true;
+        }
+        const sampleBefore = schedule.courses.find(c => typeof c?.name === 'string' && c.name !== stripCourseNamePrefix(c.name));
+        const { courses, changed } = stripCourseNamePrefixes(schedule.courses);
+        if (!changed) {
+            await this.reply("当前课表中没有可去除的课程名前缀。");
+            return true;
+        }
+        DataManager.saveSchedule(userId, { ...schedule, courses });
+        let reply = `✅ 已去除 ${changed} 条课程名的统一前缀`;
+        if (sampleBefore) {
+            reply += `，例如「${sampleBefore.name}」→「${stripCourseNamePrefix(sampleBefore.name)}」`;
+        }
+        reply += `\n使用 #今日课表 查看更新后的课程吧~`;
+        await this.reply(reply);
         return true;
     }
     /**
@@ -766,6 +816,8 @@ export class ScheduleManage extends SchedulePlugin {
             result = await importScheduleFromWakeupData(e.user_id, fileContent, e);
         }
         await this.reply(result.message);
+        // ICS 导入出现统一课程名前缀时，等待用户确认是否去除（回复「删除」/「保留」）
+        this.attachPrefixConfirmContext(result);
         return true;
     }
     /**

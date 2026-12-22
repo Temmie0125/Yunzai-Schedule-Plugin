@@ -5,6 +5,7 @@ import { DataManager } from '../components/DataManager.js'
 import { ConfigManager } from '../components/ConfigManager.js'  // 新增
 import { getCurrentFullDate, getMondayOfSameWeek, calculateWeekFromDate, normalizeHM } from '../utils/timeUtils.js'
 import { normalizeIcsTimezoneIds } from '../utils/icsTimezone.js'
+import { extractTeacherFromIcsDescription, detectUniformCourseNamePrefix } from '../utils/icsContent.js'
 import { appendScheduleVisibilityTip } from '../utils/privacyUtils.js'
 import ICalExpander from 'ical-expander';
 // 默认节次时间映射
@@ -570,9 +571,13 @@ export async function importScheduleFromIcsData(userId, icsText, event) {
         }
       }
 
-      // 2. 若 location 中没拿到教师，尝试从 description 提取（新 ICS 格式）
+      // 2. 若 location 中没拿到教师，先尝试从 description 中提取带标签的教师字段
+      //    （如「教师: 佘欢 / 教学班级: ...」）；未命中时保持原有最后一行兜底逻辑不变
       if (!teacher && description) {
-        // 取最后一行作为可能的教师名，并去掉末尾句号
+        teacher = extractTeacherFromIcsDescription(description);
+      }
+      if (!teacher && description) {
+        // 原有兜底：取最后一行作为可能的教师名，并去掉末尾句号
         const lines = description.split('\n').filter(l => l.trim());
         if (lines.length > 0) {
           teacher = lines[lines.length - 1].replace(/[。.]$/, '').trim();
@@ -612,6 +617,9 @@ export async function importScheduleFromIcsData(userId, icsText, event) {
       return { success: false, message: '未能解析出有效的课程数据' };
     }
 
+    // 判断课程名是否统一带有「[上课]」类前缀（不直接改动课表，仅在回复中询问用户是否去除）
+    const prefixSuggestion = detectUniformCourseNamePrefix(courses.map(c => c.name));
+
     const scheduleData = {
       tableName: 'ICS 课程表',
       semesterStart,
@@ -620,8 +628,16 @@ export async function importScheduleFromIcsData(userId, icsText, event) {
     };
 
     const { nickname, signature } = await saveScheduleWithUserData(userId, scheduleData, event);
-    let replyMsg = buildSuccessReply(userId, scheduleData, nickname, signature, '📅 ICS', true, !!event.group);
-    return { success: true, message: replyMsg };
+    const extraLines = [];
+    if (prefixSuggestion) {
+      const variantNote = prefixSuggestion.variantCount > 0
+        ? `（含 ${prefixSuggestion.variantCount} 条调休等变体）`
+        : '';
+      extraLines.push(`💡 检测到课程名统一带有「${prefixSuggestion.prefix}」前缀${variantNote}，是否为你删去？`);
+      extraLines.push(`回复「删除」去除课程名前缀，回复「保留」保持原样。`);
+    }
+    let replyMsg = buildSuccessReply(userId, scheduleData, nickname, signature, '📅 ICS', true, !!event.group, extraLines);
+    return { success: true, message: replyMsg, prefixSuggestion: prefixSuggestion || undefined };
   } catch (err) {
     logger.error(`[ICS导入] ${err}`);
     return { success: false, message: `导入 ICS 文件失败：${err.message}` };

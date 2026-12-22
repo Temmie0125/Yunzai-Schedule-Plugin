@@ -1,5 +1,6 @@
 // services/wakeupApi.js
 import { ConfigManager } from '../components/ConfigManager.js'
+import { extractTeacherFromIcsDescription } from '../utils/icsContent.js'
 
 /**
  * 从 WakeUp2ICS API 获取课表数据
@@ -369,11 +370,14 @@ async function parseIcsToSchedule(icsText) {
       }
     }
 
-    // 从 description 提取教师（新格式）
+    // 从 description 提取带标签的教师字段（如「教师: 佘欢」）；未命中时保持原有最后一行兜底
     if (!teacher && ev.description) {
-      const lines = ev.description.split('\n').filter(l => l.trim())
-      if (lines.length > 0) {
-        teacher = lines[lines.length - 1].replace(/[。.]$/, '').trim()
+      teacher = extractTeacherFromIcsDescription(ev.description)
+      if (!teacher) {
+        const lines = ev.description.split('\n').filter(l => l.trim())
+        if (lines.length > 0) {
+          teacher = lines[lines.length - 1].replace(/[。.]$/, '').trim()
+        }
       }
     }
 
